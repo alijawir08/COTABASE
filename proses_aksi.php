@@ -27,26 +27,39 @@ if (!$action || !$id) {
 $id = mysqli_real_escape_string($db, $id);
 
 // 5. Eksekusi Aksi
-if ($action == 'trash') {
-    $sql = "UPDATE live_coordination SET status_folder = 'Trash' WHERE id_coord = '$id'";
-} elseif ($action == 'restore') {
-    $sql = "UPDATE live_coordination SET status_folder = 'Sent' WHERE id_coord = '$id'";
+if ($action == 'trash' || $action == 'restore') {
+    $new_folder = ($action == 'trash') ? 'Trash' : 'Sent';
+    $stmt = mysqli_prepare($db, "UPDATE live_coordination SET status_folder = ? WHERE id_coord = ?");
+    mysqli_stmt_bind_param($stmt, 'si', $new_folder, $id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
 } elseif ($action == 'delete') {
     // Hapus file fisik jika ada
-    $check = mysqli_query($db, "SELECT attachment FROM live_coordination WHERE id_coord = '$id'");
-    $data = mysqli_fetch_assoc($check);
-    if(!empty($data['attachment'])) { @unlink("uploads/".$data['attachment']); }
-    
-    $sql = "DELETE FROM live_coordination WHERE id_coord = '$id'";
+    $stmt = mysqli_prepare($db, "SELECT attachment FROM live_coordination WHERE id_coord = ?");
+    mysqli_stmt_bind_param($stmt, 'i', $id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_bind_result($stmt, $attachment);
+    mysqli_stmt_fetch($stmt);
+    mysqli_stmt_close($stmt);
+
+    if (!empty($attachment)) {
+        $path = __DIR__ . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . basename($attachment);
+        if (file_exists($path)) {
+            unlink($path);
+        }
+    }
+
+    $stmt = mysqli_prepare($db, "DELETE FROM live_coordination WHERE id_coord = ?");
+    mysqli_stmt_bind_param($stmt, 'i', $id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+} else {
+    die("Aksi tidak valid.");
 }
 
 // 6. Finalisasi
-if (mysqli_query($db, $sql)) {
-    // Kembali ke folder semula
-    $redirect = ($action == 'delete') ? 'Trash' : $current_folder;
-    header("Location: coordination.php?folder=" . $redirect);
-    exit;
-} else {
-    die("Query Error: " . mysqli_error($db));
-}
+$redirect = ($action == 'delete') ? 'Trash' : $current_folder;
+header("Location: coordination.php?folder=" . urlencode($redirect));
+exit;
 ?>

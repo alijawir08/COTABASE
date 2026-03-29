@@ -6,10 +6,32 @@ if (isset($_POST['register'])) {
     $nama = $_POST['nama_lengkap'];
     $unit = $_POST['unit'];
 
-    // Menggunakan prepared statement lebih disarankan untuk keamanan (mencegah SQL Injection)
-    $sql = "INSERT INTO users (username, password, nama_lengkap, unit) VALUES ('$username', '$password', '$nama', '$unit')";
-    if (mysqli_query($conn, $sql)) {
-        echo "<script>alert('Pendaftaran Berhasil! Silakan Login.'); window.location='login.php';</script>";
+    // Validasi input
+    if (empty($username) || empty($_POST['password']) || empty($nama) || empty($unit)) {
+        $msg = 'Harap lengkapi semua field.';
+    } else {
+        // Cek apakah sudah ada username
+        $stmt = mysqli_prepare($conn, "SELECT id FROM users WHERE username = ?");
+        mysqli_stmt_bind_param($stmt, 's', $username);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_store_result($stmt);
+
+        if (mysqli_stmt_num_rows($stmt) > 0) {
+            $msg = 'Username sudah terdaftar.';
+            mysqli_stmt_close($stmt);
+        } else {
+            mysqli_stmt_close($stmt);
+            $stmt = mysqli_prepare($conn, "INSERT INTO users (username, password, nama_lengkap, unit) VALUES (?, ?, ?, ?)");
+            mysqli_stmt_bind_param($stmt, 'ssss', $username, $password, $nama, $unit);
+            if (mysqli_stmt_execute($stmt)) {
+                mysqli_stmt_close($stmt);
+                echo "<script>alert('Pendaftaran Berhasil! Silakan Login.'); window.location='login.php';</script>";
+                exit;
+            } else {
+                $msg = 'Gagal mendaftar: ' . mysqli_stmt_error($stmt);
+                mysqli_stmt_close($stmt);
+            }
+        }
     }
 }
 ?>
@@ -24,6 +46,9 @@ if (isset($_POST['register'])) {
 <body class="bg-light d-flex align-items-center" style="height: 100vh;">
     <div class="container card shadow-sm p-4" style="max-width: 450px;">
         <h3 class="text-center mb-4">Daftar Akun</h3>
+        <?php if (!empty($msg)): ?>
+            <div class="alert alert-warning small"><?php echo htmlspecialchars($msg); ?></div>
+        <?php endif; ?>
         <form method="POST">
             <div class="mb-3">
                 <label class="form-label">Nama Lengkap</label>

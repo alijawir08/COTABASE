@@ -32,16 +32,24 @@ if (isset($_POST['kirim']) || isset($_POST['simpan_draft'])) {
         }
     }
 
-    // Insert ke Database
-    $sql = "INSERT INTO live_coordination (unit_asal, unit_tujuan, subject_callsign, isi_pesan, attachment, status_folder, waktu_input) 
-            VALUES ('$unit_asal', '$unit_tujuan', '$subject', '$pesan', '$attachment_name', '$status_folder', NOW())";
+    // Validasi minimal
+    if (empty($unit_asal) || empty($unit_tujuan) || empty($subject) || empty($pesan)) {
+        die('Semua field wajib diisi.');
+    }
 
-    if (mysqli_query($db, $sql)) {
+    // Insert ke Database dengan prepared statement
+    $stmt = mysqli_prepare($db, "INSERT INTO live_coordination (unit_asal, unit_tujuan, subject_callsign, isi_pesan, attachment, status_folder, waktu_input) VALUES (?, ?, ?, ?, ?, ?, NOW())");
+    mysqli_stmt_bind_param($stmt, 'ssssss', $unit_asal, $unit_tujuan, $subject, $pesan, $attachment_name, $status_folder);
+
+    if (mysqli_stmt_execute($stmt)) {
+        mysqli_stmt_close($stmt);
         // Redirect balik ke folder yang sesuai
         header("Location: coordination.php?folder=" . ($status_folder == 'Sent' ? 'Inbox' : 'Draft'));
         exit();
     } else {
-        die("Gagal simpan ke database: " . mysqli_error($db));
+        $err = mysqli_stmt_error($stmt);
+        mysqli_stmt_close($stmt);
+        die("Gagal simpan ke database: " . $err);
     }
 }
 ?>

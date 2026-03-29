@@ -8,16 +8,30 @@ if (isset($_POST['save_batch'])) {
     $jam_target = $_POST['jam_target']; // Contoh: rx_1400 atau tx_0200
     $nilai_array = $_POST['nilai'];     // Array berisi angka yang diinput
 
+    $valid_columns = [
+        'rx_0200','tx_0200','rx_0400','tx_0400','rx_0600','tx_0600',
+        'rx_0800','tx_0800','rx_1000','tx_1000','rx_1200','tx_1200',
+        'rx_1400','tx_1400','rx_1600','tx_1600','rx_1800','tx_1800',
+        'rx_2000','tx_2000','rx_2200','tx_2200','rx_2400','tx_2400'
+    ];
+
+    if (!in_array($jam_target, $valid_columns)) {
+        die('Kolom jam tidak valid.');
+    }
+
     foreach ($nilai_array as $no => $nilai) {
-        // Hanya update jika input tidak kosong agar data lama tidak terhapus tidak sengaja
         if ($nilai !== "") {
             $nilai = mysqli_real_escape_string($conn, $nilai);
-            $update_query = "UPDATE monitoring_amhs SET $jam_target = '$nilai' WHERE no = '$no'";
-            mysqli_query($conn, $update_query);
+            $no_int = intval($no);
+            $sql = "UPDATE monitoring_amhs SET `$jam_target` = ? WHERE no = ?";
+            $stmt = mysqli_prepare($conn, $sql);
+            mysqli_stmt_bind_param($stmt, 'si', $nilai, $no_int);
+            mysqli_stmt_execute($stmt);
+            mysqli_stmt_close($stmt);
         }
     }
-    // Redirect dengan notifikasi
-    header("Location: monitoring_amhs.php?status=success&jam=$jam_target");
+
+    header("Location: monitoring_amhs.php?status=success&jam=" . urlencode($jam_target));
     exit;
 }
 

@@ -3,33 +3,35 @@ include 'koneksi.php';
 session_start();
 
 if (isset($_POST['login'])) {
-    $username = mysqli_real_escape_string($conn, $_POST['username']);
+    $username = trim($_POST['username']);
     $password = $_POST['password'];
 
-    $result = mysqli_query($conn, "SELECT * FROM users WHERE username = '$username'");
-    
-    if (mysqli_num_rows($result) === 1) {
-        $row = mysqli_fetch_assoc($result);
-        
-        if (password_verify($password, $row['password'])) {
-            // Set Session Lengkap
-            $_SESSION['login']        = true;
-            $_SESSION['id_user']      = $row['id']; 
-            $_SESSION['username']     = $row['username'];
-            $_SESSION['unit']         = $row['unit'];
-            
-            // Kita simpan dua versi agar aman dipanggil di script mana saja
-            $_SESSION['nama']         = $row['nama_lengkap'];
-            $_SESSION['nama_lengkap'] = $row['nama_lengkap']; // Tambahkan ini agar sinkron
-            
-            $_SESSION['role']         = $row['role'];
+    if (empty($username) || empty($password)) {
+        $error = true;
+    } else {
+        $stmt = mysqli_prepare($conn, "SELECT id, username, password, unit, nama_lengkap, role FROM users WHERE username = ?");
+        mysqli_stmt_bind_param($stmt, 's', $username);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_bind_result($stmt, $id, $uname, $hash, $unit, $nama, $role);
 
-            // Arahkan ke dashboard
-            header("Location: index.php");
-            exit;
+        if (mysqli_stmt_fetch($stmt)) {
+            if (password_verify($password, $hash)) {
+                $_SESSION['login'] = true;
+                $_SESSION['id_user'] = $id;
+                $_SESSION['username'] = $uname;
+                $_SESSION['unit'] = $unit;
+                $_SESSION['nama'] = $nama;
+                $_SESSION['nama_lengkap'] = $nama;
+                $_SESSION['role'] = $role;
+
+                mysqli_stmt_close($stmt);
+                header("Location: index.php");
+                exit;
+            }
         }
+        mysqli_stmt_close($stmt);
+        $error = true;
     }
-    $error = true;
 }
 ?>
 <!DOCTYPE html>

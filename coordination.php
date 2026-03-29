@@ -9,24 +9,36 @@ if (!$db) { die("Koneksi gagal: Cek file koneksi.php Anda."); }
 if (!isset($_SESSION['login'])) { header("Location: login.php"); exit; }
 
 $unit_session = $_SESSION['nama'] ?? $_SESSION['nama_lengkap'] ?? 'User';
-$folder = $_GET['folder'] ?? 'Inbox';
+$allowed_folders = ['Inbox','Sent','Draft','Trash'];
+$folder = isset($_GET['folder']) && in_array($_GET['folder'], $allowed_folders) ? $_GET['folder'] : 'Inbox';
 
 // 2. Query Daftar User untuk Modal Compose
-$query_users = mysqli_query($db, "SELECT nama_lengkap FROM users WHERE nama_lengkap != '$unit_session' ORDER BY nama_lengkap ASC");
+$stmt = mysqli_prepare($db, "SELECT nama_lengkap FROM users WHERE nama_lengkap != ? ORDER BY nama_lengkap ASC");
+mysqli_stmt_bind_param($stmt, 's', $unit_session);
+mysqli_stmt_execute($stmt);
+$query_users = mysqli_stmt_get_result($stmt);
 
 // 3. Logika Filter Folder
 if ($folder == 'Inbox') {
-    $sql = "SELECT * FROM live_coordination WHERE unit_tujuan = '$unit_session' AND status_folder = 'Sent' ORDER BY waktu_input DESC";
+    $stmt = mysqli_prepare($db, "SELECT * FROM live_coordination WHERE unit_tujuan = ? AND status_folder = 'Sent' ORDER BY waktu_input DESC");
+    mysqli_stmt_bind_param($stmt, 's', $unit_session);
 } elseif ($folder == 'Sent') {
-    $sql = "SELECT * FROM live_coordination WHERE unit_asal = '$unit_session' AND status_folder = 'Sent' ORDER BY waktu_input DESC";
+    $stmt = mysqli_prepare($db, "SELECT * FROM live_coordination WHERE unit_asal = ? AND status_folder = 'Sent' ORDER BY waktu_input DESC");
+    mysqli_stmt_bind_param($stmt, 's', $unit_session);
 } elseif ($folder == 'Draft') {
-    $sql = "SELECT * FROM live_coordination WHERE unit_asal = '$unit_session' AND status_folder = 'Draft' ORDER BY waktu_input DESC";
+    $stmt = mysqli_prepare($db, "SELECT * FROM live_coordination WHERE unit_asal = ? AND status_folder = 'Draft' ORDER BY waktu_input DESC");
+    mysqli_stmt_bind_param($stmt, 's', $unit_session);
 } elseif ($folder == 'Trash') {
-    $sql = "SELECT * FROM live_coordination WHERE (unit_asal = '$unit_session' OR unit_tujuan = '$unit_session') AND status_folder = 'Trash' ORDER BY waktu_input DESC";
+    $stmt = mysqli_prepare($db, "SELECT * FROM live_coordination WHERE (unit_asal = ? OR unit_tujuan = ?) AND status_folder = 'Trash' ORDER BY waktu_input DESC");
+    mysqli_stmt_bind_param($stmt, 'ss', $unit_session, $unit_session);
 } else {
-    $sql = "SELECT * FROM live_coordination WHERE unit_tujuan = '$unit_session' AND status_folder = 'Sent' ORDER BY waktu_input DESC";
+    $stmt = mysqli_prepare($db, "SELECT * FROM live_coordination WHERE unit_tujuan = ? AND status_folder = 'Sent' ORDER BY waktu_input DESC");
+    mysqli_stmt_bind_param($stmt, 's', $unit_session);
 }
-$query_pesan = mysqli_query($db, $sql);
+
+mysqli_stmt_execute($stmt);
+$query_pesan = mysqli_stmt_get_result($stmt);
+mysqli_stmt_close($stmt);
 ?>
 
 <!DOCTYPE html>
